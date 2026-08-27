@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Prototipos Paperless — Diltex Brands</title>
+<style>
+  :root{
+    --morado:rgb(109,49,162);
+    --morado-osc:rgb(76,34,113);
+    --texto:rgb(50,49,48);
+    --gris:rgb(107,114,128);
+    --linea:#e5e2e8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;color:var(--texto);
+    background:#faf9fb;line-height:1.55;
+  }
+  .franja{height:6px;background:var(--morado)}
+  header{padding:44px 24px 30px;text-align:center;background:#fff;border-bottom:1px solid var(--linea)}
+  header .marca{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--morado);margin-bottom:10px}
+  header h1{margin:0 0 8px;font-size:30px;font-weight:700}
+  header p{margin:0;color:var(--gris);font-size:16px}
+  main{max-width:940px;margin:0 auto;padding:34px 24px 60px}
+  .aviso{
+    background:#fff4f1;border-left:4px solid #d83b01;border-radius:0 6px 6px 0;
+    padding:14px 18px;margin:0 0 30px;font-size:14.5px;
+  }
+  /* Sólo el título del aviso va en su propio renglón. Ojo: si se pone `.aviso b`,
+     la regla alcanza también a los <b> que van en medio del párrafo y parte el texto. */
+  .aviso .titulo{display:block;font-weight:700;margin-bottom:3px}
+  .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:20px}
+  .tarjeta{
+    background:#fff;border:1px solid var(--linea);border-radius:10px;padding:26px;
+    display:flex;flex-direction:column;transition:box-shadow .15s,transform .15s;
+  }
+  .tarjeta:hover{box-shadow:0 6px 22px rgba(109,49,162,.13);transform:translateY(-2px)}
+  .etapa{
+    display:inline-block;align-self:flex-start;background:#f3ecfa;color:var(--morado);
+    font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+    padding:4px 10px;border-radius:20px;margin-bottom:14px;
+  }
+  .tarjeta h2{margin:0 0 4px;font-size:20px;font-weight:700}
+  .tarjeta .sub{color:var(--gris);font-size:14px;margin:0 0 14px}
+  .tarjeta p{margin:0 0 18px;font-size:14.5px;flex:1}
+  .quien{font-size:13.5px;color:var(--gris);border-top:1px solid var(--linea);padding-top:13px;margin-bottom:18px}
+  .boton{
+    display:inline-block;background:var(--morado);color:#fff;text-decoration:none;
+    padding:11px 26px;border-radius:35px;font-size:15px;font-weight:600;text-align:center;
+    transition:background .15s;
+  }
+  .boton:hover{background:var(--morado-osc)}
+  .flujo{
+    margin:34px 0 0;padding:22px 24px;background:#fff;border:1px solid var(--linea);border-radius:10px;
+    font-size:14.5px;
+  }
+  .flujo h3{margin:0 0 12px;font-size:15px;font-weight:700;color:var(--morado)}
+  .flujo ol{margin:0;padding-left:22px}
+  .flujo li{margin-bottom:6px}
+  .flujo li:last-child{margin-bottom:0}
+  footer{
+    border-top:1px solid var(--linea);background:#fff;padding:22px 24px;text-align:center;
+    color:var(--gris);font-size:13px;
+  }
+  @media (max-width:520px){
+    header h1{font-size:24px}
+    .tarjetas{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="franja"></div>
+
+<header>
+  <div class="marca">Diltex Brands &middot; Cuentas por Pagar</div>
+  <h1>Prototipos del proceso Paperless</h1>
+  <p>Material de capacitación &mdash; versión interactiva de las aplicaciones</p>
+</header>
+
+<main>
+  <div class="aviso">
+    <span class="titulo">Esto es un prototipo de capacitación, no la aplicación real.</span>
+    Funciona con datos de prueba guardados en su navegador: <b>nada se guarda en SharePoint y ninguna
+    factura real se modifica</b>. Puede practicar libremente y reiniciar los datos cuando quiera.
+  </div>
+
+  <div class="tarjetas">
+
+    <a class="tarjeta" href="sello-de-recibido/" style="color:inherit;text-decoration:none">
+      <span class="etapa">Etapa 1</span>
+      <h2>Sello de Recibido</h2>
+      <p class="sub">Paperless | Recepción de mercancía</p>
+      <p>Confirmar que la mercancía y la factura llegaron, indicar si el pedido llegó completo y
+         aplicar el sello de recibido con firma electrónica.</p>
+      <div class="quien">Lo usa: personal de almacén y recepción de mercancía</div>
+      <span class="boton">Abrir el prototipo</span>
+    </a>
+
+    <a class="tarjeta" href="vale-de-entrada/" style="color:inherit;text-decoration:none">
+      <span class="etapa">Etapa 2</span>
+      <h2>Vale de Entrada</h2>
+      <p class="sub">Paperless | Vale de entrada</p>
+      <p>Con la factura ya recibida, firmar el vale que genera la entrada de mercancía en SAP.</p>
+      <div class="quien">Lo usa: personal administrativo de almacén y Cuentas por Pagar</div>
+      <span class="boton">Abrir el prototipo</span>
+    </a>
+
+  </div>
+
+  <div class="flujo">
+    <h3>Cómo encajan las dos aplicaciones</h3>
+    <ol>
+      <li>Llega la mercancía al almacén con su factura.</li>
+      <li>En <b>Sello de Recibido</b>, quien recibe confirma la llegada y aplica el sello.</li>
+      <li>La factura pasa entonces a <b>Vale de Entrada</b>.</li>
+      <li>Ahí se firma el vale y se genera la entrada de mercancía en SAP.</li>
+    </ol>
+    <p style="margin:14px 0 0;color:var(--gris)">
+      En cualquiera de las dos etapas se puede <b>solicitar que se detenga el pago</b> de una factura
+      cuando hay algo que aclarar, y reanudarlo después.
+    </p>
+  </div>
+
+  <div class="flujo" style="margin-top:20px">
+    <h3>Para practicar</h3>
+    <p style="margin:0">
+      Cada prototipo trae un <b>panel de pruebas</b> a la derecha donde puede cambiar de usuario,
+      ver el efecto de cada acción sobre los datos y reiniciar todo a su estado original.
+      Los manuales de usuario explican paso a paso cada procedimiento y traen ejercicios sugeridos.
+    </p>
+  </div>
+</main>
+
+<footer>
+  Prototipos de capacitación desarrollados por <b>Devol</b> para Diltex Brands.<br>
+  Sello de Recibido v1.1.5 &middot; Vale de Entrada v2.0.0
+</footer>
+
+</body>
+</html>

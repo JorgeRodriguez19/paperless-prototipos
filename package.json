@@ -1,0 +1,14 @@
+{
+  "name": "paperless-prototipos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Prototipos interactivos de las Power Apps del proceso Paperless de Diltex Brands (Sello de Recibido y Vale de Entrada). Material de capacitación con datos de prueba.",
+  "scripts": {
+    "start": "node server.js",
+    "sync": "node sync.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Generar vale de entrada V1 — Prototipo (Paperless | Diltex)</title>
+<style>
+  html,body{margin:0;padding:0;background:#20232a;font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden}
+  #wrap{position:relative;width:100vw;height:100vh;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1366px;height:768px;background:#fff;transform-origin:top left;overflow:hidden}
+  #canvas{position:absolute;left:0;top:0;width:1366px;height:768px;overflow:hidden}
+  .ico svg{width:100%;height:100%;display:block}
+  .clk{cursor:pointer}
+  .pbtn{border-style:solid;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;user-select:none;line-height:1.2;overflow:hidden}
+  .pbtn.en{cursor:pointer}
+  .pbtn.en:hover{background:var(--hf)!important;color:var(--hc)!important;border-color:var(--hb)!important}
+  .pbtn.en:active{background:var(--pf)!important;color:var(--pc)!important}
+  .ico.clk:hover{color:var(--hc)!important}
+  .row:hover .rowbg{background:#f3eaff}
+  input,textarea{font-family:'Segoe UI',system-ui,sans-serif;box-sizing:border-box;outline:none}
+  ::placeholder{color:#605e5c;opacity:1}
+  .mi-box{background:#fff;border:1px solid #c8c6c4;border-radius:4px;padding:0 10px}
+  .mi-box:focus{border:2px solid rgb(109,49,162)}
+  .mi-out{background:#fff;border:1px solid rgb(50,49,48);border-radius:5px;padding:6px 10px;resize:none}
+  .mi-out:focus{border:2px solid rgb(109,49,162)}
+  .mi-mod{background:#fff;border:1px solid #d1d1d1;border-radius:4px;padding:6px 10px;resize:none}
+  .mi-mod:focus{border:2px solid rgb(109,49,162)}
+  .gal{overflow-y:auto;overflow-x:hidden}
+  .gal::-webkit-scrollbar{width:10px}
+  .gal::-webkit-scrollbar-thumb{background:#c8c6c4;border-radius:5px}
+  .dd{background:#fff;border:1px solid #605e5c;border-radius:4px;padding:0 8px;font-size:14px;color:rgb(50,49,48);cursor:pointer;appearance:none}
+  /* ---- panel de pruebas (NO forma parte de la app) ---- */
+  #panel{position:fixed;left:0;right:0;bottom:0;background:#14161a;color:#cfd3dc;font-size:12px;
+         padding:6px 12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:2px solid #6d31a2;z-index:99}
+  #panel b{color:#c9a0ff;font-weight:600}
+  #panel select,#panel button{font-size:12px;padding:3px 7px;background:#23262d;color:#e6e8ee;border:1px solid #3a3f4a;border-radius:4px;cursor:pointer}
+  #panel .tag{background:#2a2f3a;padding:2px 6px;border-radius:3px}
+  #vars{position:fixed;right:10px;bottom:44px;width:430px;max-height:52vh;overflow:auto;background:#0f1115ee;color:#b9f6ca;
+        font-family:Consolas,monospace;font-size:11px;padding:10px;border:1px solid #3a3f4a;border-radius:6px;display:none;z-index:99;white-space:pre-wrap}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:60px;background:#111318f2;color:#fff;font-size:13px;
+         padding:10px 16px;border-radius:6px;border-left:4px solid #6d31a2;display:none;z-index:100;max-width:70vw}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage"><div id="canvas"></div></div></div>
+
+<div id="toast"></div>
+<pre id="vars"></pre>
+<div id="panel">
+  <span><b>Panel de pruebas</b> (no forma parte de la app)</span>
+  <span>Usuario:
+    <select id="selUser"></select>
+  </span>
+  <span class="tag" id="tagScreen"></span>
+  <button id="btnVars">Variables / colecciones</button>
+  <button id="btnReset">Reiniciar datos (App.OnStart)</button>
+  <span class="tag" id="tagInfo"></span>
+</div>
+
+<script>
+/* =====================================================================================
+   PROTOTIPO FIEL DE LA POWER APP "Generar vale de entrada V1"
+   Reconstruido 1:1 desde el código fuente del .msapp (Src/*.pa.yaml):
+     - Coordenadas, tamaños, colores y textos exactos de cada control.
+     - Fórmulas Power Fx traducidas literalmente (Filter/Patch/Collect/Set/Reset/Timer...).
+     - Se conservan los comportamientos raros/bugs del original (marcados con "BUG ORIGINAL").
+   Datos de prueba locales: nada sale a SharePoint.
+   ===================================================================================== */
+
+/* ---------- Paleta (RGBA del YAML) ---------- */
+const P  = 'rgb(109,49,162)';      // morado corporativo
+const BL = 'rgb(0,120,212)';       // azul
+const DIS= 'rgb(237,237,237)';     // DisabledFill
+const TX = 'rgb(50,49,48)';        // texto
+const GR = 'rgb(107,114,128)';     // gris pie
+const WS = 'rgb(245,245,245)';     // WhiteSmoke
+const FAV= 'rgb(250,245,255)';     // fill de los TextCanvas del detalle
+const SEGOE = "'Segoe UI',system-ui,sans-serif";
+const OPENS = "'Open Sans','Segoe UI',system-ui,sans-serif";
+
+/* ---------- Iconos (Classic/Icon y ModernIcon) ---------- */
+const SVG = {
+ Information:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="9.3"/><path d="M12 10.6v6.4" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.05" fill="currentColor" stroke="none"/></svg>',
+ Person:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="8" r="3.9"/><path d="M4.6 20.2c0-3.9 3.3-5.9 7.4-5.9s7.4 2 7.4 5.9" stroke-linecap="round"/></svg>',
+ Home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3.2 11.7 12 4.2l8.8 7.5" stroke-linecap="round"/><path d="M5.9 11v8.8h12.2V11"/></svg>',
+ Reload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M20 12a8 8 0 1 1-2.7-6" stroke-linecap="round"/><path d="M20.2 3.6v4.9h-4.9" stroke-linecap="round"/></svg>',
+ Search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10.4" cy="10.4" r="6.4"/><path d="M15.2 15.2 21 21" stroke-linecap="round"/></svg>',
+ Erase:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M7.5 20.3h12.8" stroke-linecap="round"/><path d="M4.2 16.1 12 8.3a1.9 1.9 0 0 1 2.7 0l3.2 3.2a1.9 1.9 0 0 1 0 2.7l-6.1 6.1H7.1L4.2 17.4a.9.9 0 0 1 0-1.3z"/></svg>',
+ Folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.9 6.4h6.4l2 2.6h9.8v9.3a1.3 1.3 0 0 1-1.3 1.3H4.2a1.3 1.3 0 0 1-1.3-1.3V6.4z"/></svg>',
+ ChevronRight:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4.8 16.4 12 9 19.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ Unlock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.6" y="10.6" width="12.4" height="9" rx="1.2"/><path d="M8.4 10.6V7.9a3.6 3.6 0 0 1 7.2-.2v.9" stroke-linecap="round"/></svg>',
+ Draw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 20.1l1.1-4.2L16.3 4.7l3.1 3.1L8.2 19l-4.2 1.1z" stroke-linejoin="round"/><path d="M14.2 6.8l3.1 3.1"/></svg>',
+ Cancel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" stroke-linecap="round"/></svg>',
+ BackArrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10.6 5.2 3.8 12l6.8 6.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.9 12h16.3" stroke-linecap="round"/></svg>',
+ Link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10.2 13.9a3.9 3.9 0 0 1 0-5.5l2.2-2.2a3.9 3.9 0 0 1 5.5 5.5l-1.3 1.3" stroke-linecap="round"/><path d="M13.8 10.1a3.9 3.9 0 0 1 0 5.5l-2.2 2.2a3.9 3.9 0 0 1-5.5-5.5l1.3-1.3" stroke-linecap="round"/></svg>',
+ Dismiss:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke-linecap="round"/></svg>'
+};
+
+/* =====================================================================================
+   1. DATOS DE PRUEBA  (simulan las listas de SharePoint del sitio ProcesoPaperless)
+   ===================================================================================== */
+const USUARIOS_DEMO = [
+  {Email:'jorge.rodriguez@diltex.com.mx',  FullName:'Jorge Rodríguez',   displayName:'Jorge Rodríguez'},
+  {Email:'maria.lopez@diltex.com.mx',      FullName:'María López',       displayName:'María López'},
+  {Email:'sin.facturas@diltex.com.mx',     FullName:'Ana Sin Facturas',  displayName:'Ana Sin Facturas'}
+];
+
+function datosIniciales(){
+  // Lista 'Proceso Pólizas'
+  const P_ = (o)=>Object.assign({
+    ID:0, DupID:0, 'No. Proveedor':'', Proveedor:'', Sociedad:'', 'No. Factura':'', Importe:0,
+    'Orden Compra':'', 'No. Vale':'', Estatus:{Value:'SELLADO'}, Recibido:true,
+    'Generar Vale de Entrada':false, Almacen:'', Carpeta:'', Centro:'',
+    'Emisor Vale de Entrada':'', 'Fecha Entrada de Mercancía':'',
+    EstatusBloqueo:'', SolcitoBloqueo:'', FechaSolicitudBloqueo:'', ComentarioBloqueo:'',
+    CodigoValeEntrada:'', 'Persona Quien Genera Vale':'', 'Observaciones Vale Entrada':''
+  }, o);
+
+  const pol = [
+    P_({ID:1401,DupID:1401,'No. Proveedor':'100077',Proveedor:'ACABADOS DE PAPELES SATINADOS Y ABS',Sociedad:'DLTX',
+        'No. Factura':'258677',Importe:3456987.56,'Orden Compra':'403020016','No. Vale':'5014193406',
+        Almacen:'ALMACEN TEXTIL - JORGE RODRÍGUEZ',Centro:'1100','Emisor Vale de Entrada':'Sistema Paperless',
+        'Fecha Entrada de Mercancía':'7/28/2026',Carpeta:'https://operadoraromanosc.sharepoint.com/sites/ProcesoPaperless/Facturas/258677'}),
+    P_({ID:1402,DupID:1402,'No. Proveedor':'100193',Proveedor:'DYSTAR DE MEXICO S DE RL DE CV',Sociedad:'DLTX',
+        'No. Factura':'22383',Importe:356987.45,'Orden Compra':'103043954','No. Vale':'5014194419',
+        Almacen:'ALMACEN TEXTIL - JORGE RODRÍGUEZ',Centro:'1100','Emisor Vale de Entrada':'Sistema Paperless',
+        'Fecha Entrada de Mercancía':'7/30/2026',Carpeta:'https://operadoraromanosc.sharepoint.com/sites/ProcesoPaperless/Facturas/22383'}),
+    P_({ID:1403,DupID:1403,'No. Proveedor':'100739',Proveedor:'BH TRADE MARKET SA DE CV',Sociedad:'ROMA',
+        'No. Factura':'45234',Importe:250.55,'Orden Compra':'142343256','No. Vale':'5014194418',
+        Almacen:'ALMACEN INSUMOS - JORGE RODRÍGUEZ',Centro:'1200','Emisor Vale de Entrada':'Sistema Paperless',
+        'Fecha Entrada de Mercancía':'8/03/2026',Carpeta:'https://operadoraromanosc.sharepoint.com/sites/ProcesoPaperless/Facturas/45234'}),
+    P_({ID:1404,DupID:1404,'No. Proveedor':'100274',Proveedor:'FARBITEX SA DE CV',Sociedad:'DLTX',
+        'No. Factura':'16276',Importe:345234.50,'Orden Compra':'103044212','No. Vale':'5014194418',
+        Almacen:'ALMACEN TEXTIL - JORGE RODRÍGUEZ',Centro:'1100','Emisor Vale de Entrada':'Sistema Paperless',
+        'Fecha Entrada de Mercancía':'8/05/2026',Carpeta:'https://operadoraromanosc.sharepoint.com/sites/ProcesoPaperless/Facturas/16276',
+        // fila que ya viene con bloqueo solicitado por Jorge -> aparece en "Facturas Bloqueadas"
+        EstatusBloqueo:'Solicita Bloqueo',SolcitoBloqueo:'Jorge Rodríguez',FechaSolicitudBloqueo:'8/10/2026',
+        ComentarioBloqueo:'Diferencia en cantidades recibidas.'}),
+    P_({ID:1405,DupID:1405,'No. Proveedor':'306439',Proveedor:'OWL DESARROLLOS S A P I DE CV',Sociedad:'ROMA',
+        'No. Factura':'1246',Importe:2000350.78,'Orden Compra':'809001681','No. Vale':'5014194005',
+        Almacen:'ALMACEN INSUMOS - MARÍA LÓPEZ',Centro:'1200','Emisor Vale de Entrada':'Sistema Paperless',
+        'Fecha Entrada de Mercancía':'8/06/2026',Carpeta:'https://operadoraromanosc.sharepoint.com/sites/ProcesoPaperless/Facturas/1246'}),
+    P_({ID:1406,DupID:1406,'No. Proveedor':'101882',Proveedor:'TEXTILES DEL BAJIO SA DE CV',Sociedad:'DLTX',
+        'No. Factura':'99120',Importe:88540.00,'Orden Compra':'403021777','No. Vale':'5014195120',
+        Almacen:'ALMACEN TEXTIL - MARÍA LÓPEZ',Centro:'1100','Emisor Vale de Entrada':'Sistema Paperless',
+        'Fecha Entrada de Mercancía':'8/07/2026',Carpeta:'https://operadoraromanosc.sharepoint.com/sites/ProcesoPaperless/Facturas/99120',
+        EstatusBloqueo:'Solicita Bloqueo',SolcitoBloqueo:'María López',FechaSolicitudBloqueo:'8/11/2026',
+        ComentarioBloqueo:'Pendiente nota de crédito.'}),
+    P_({ID:1407,DupID:1407,'No. Proveedor':'100915',Proveedor:'HILADOS Y TEJIDOS DEL NORTE',Sociedad:'DLTX',
+        'No. Factura':'70455',Importe:12750.90,'Orden Compra':'103045001','No. Vale':'5014195333',
+        Almacen:'ALMACEN TEXTIL - JORGE RODRÍGUEZ',Centro:'1100','Emisor Vale de Entrada':'Sistema Paperless',
+        'Fecha Entrada de Mercancía':'8/12/2026',Carpeta:'https://operadoraromanosc.sharepoint.com/sites/ProcesoPaperless/Facturas/70455'}),
+    // --- filas que NO deben aparecer (para verificar el filtro) ---
+    P_({ID:1408,DupID:1408,'No. Proveedor':'100777',Proveedor:'EMPAQUES INDUSTRIALES SA',Sociedad:'DLTX',
+        'No. Factura':'33012',Importe:5400.00,'Orden Compra':'403022001','No. Vale':'5014195400',
+        Estatus:{Value:'PENDIENTE'},Almacen:'ALMACEN TEXTIL - JORGE RODRÍGUEZ',Centro:'1100'}),  // Estatus != SELLADO
+    P_({ID:1409,DupID:1409,'No. Proveedor':'100778',Proveedor:'FLETES Y MUDANZAS DEL CENTRO',Sociedad:'ROMA',
+        'No. Factura':'8891',Importe:15300.00,'Orden Compra':'809001999','No. Vale':'5014195401',
+        Recibido:false,Almacen:'ALMACEN INSUMOS - JORGE RODRÍGUEZ',Centro:'1200'}),               // Recibido = false
+    P_({ID:1410,DupID:1410,'No. Proveedor':'100779',Proveedor:'SERVICIOS LOGISTICOS ROMA',Sociedad:'ROMA',
+        'No. Factura':'4521',Importe:9800.00,'Orden Compra':'809002050','No. Vale':'5014195402',
+        'Generar Vale de Entrada':true,Almacen:'ALMACEN INSUMOS - JORGE RODRÍGUEZ',Centro:'1200'}) // ya tiene vale
+  ];
+
+  // Lista 'Usuarios'  (Correo -> PersonaFirma)
+  const usu = [
+    {ID:1, Correo:'jorge.rodriguez@diltex.com.mx', PersonaFirma:'Jorge Rodríguez'},
+    {ID:2, Correo:'jorge.rodriguez@diltex.com.mx', PersonaFirma:'Ing. Jorge A. Rodríguez'},
+    {ID:3, Correo:'maria.lopez@diltex.com.mx',     PersonaFirma:'María López'},
+    {ID:4, Correo:'sin.facturas@diltex.com.mx',    PersonaFirma:'Ana Sin Facturas'}
+  ];
+  return {pol, usu};
+}
+
+/* =====================================================================================
+   2. "RUNTIME" POWER FX  (funciones equivalentes a las del original)
+   ===================================================================================== */
+const FX = {
+  // Substitute(...)x10 de acentos, tal cual el original
+  quitaAcentos:(s)=>String(s??'')
+      .split('á').join('a').split('é').join('e').split('í').join('i').split('ó').join('o').split('ú').join('u')
+      .split('Á').join('A').split('É').join('E').split('Í').join('I').split('Ó').join('O').split('Ú').join('U'),
+  nbsp:(s)=>String(s??'').split(String.fromCharCode(160)).join(''),
+  // StartsWith de Power Fx: insensible a mayúsculas; con texto vacío devuelve true
+  startsWith:(txt,pre)=>String(txt??'').toLowerCase().startsWith(String(pre??'').toLowerCase()),
+  // operador "in" sobre texto: subcadena, insensible a mayúsculas
+  inText:(needle,hay)=>String(hay??'').toLowerCase().includes(String(needle??'').toLowerCase()),
+  isBlank:(v)=>v===null||v===undefined||v==='',
+  // If(x>0,"$" & ... Text(x,"###,###,###.00") ... , x)   -> el juego de Substitute/Replace es ida y vuelta
+  importe:(n)=> (Number(n)>0)
+      ? '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+      : String(n??''),
+  hoy:()=>{const d=new Date(2026,7,17); return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear();},
+  ahora:()=>{const d=new Date(2026,7,17,10,25,0);
+      return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()+' '+
+             ((d.getHours()%12)||12)+':'+String(d.getMinutes()).padStart(2,'0')+' '+(d.getHours()<12?'AM':'PM');}
+};
+
+/* ---------- Estado global (variables globales, contextos, colecciones, inputs) ---------- */
+let SP, U, V, CTX, COL, INP, SCREEN, TIMER=null, TICKS=0;
+
+function bootData(email){
+  SP = datosIniciales();
+  U  = USUARIOS_DEMO.find(u=>u.Email===email) || USUARIOS_DEMO[0];
+  V  = {};                                   // variables globales (Set)
+  CTX= {Inicio:{}, DetalleFactura:{}};       // variables de contexto (UpdateContext)
+  COL= {colGenerarValeEntrada:[], colCuentas:[], colHistorial:[]};
+  INP= {TextInputBuscar:'', TextInputObs:'', txtComentarioPausa:'', txtComentarioPausa_1:''};
+  SCREEN='Inicio';
+  stopTimer();
+  appOnStart();
+}
+
+/* ---------------- App.OnStart (App.pa.yaml) ---------------- */
+function appOnStart(){
+  COL.colGenerarValeEntrada = SP.pol.filter(r =>
+        r.Estatus.Value==='SELLADO' && r.Recibido===true && r['Generar Vale de Entrada']===false)
+      .map(r=>r);                                              // Collect(...)
+  V.varusuario = U.displayName;                                // UserProfileV2().displayName
+  COL.colCuentas = SP.usu.filter(u=>u.Correo===U.Email);       // Collect(colCuentas, Filter(Usuarios,...))
+  V.varusuario = FX.quitaAcentos(V.varusuario);                // 10 Substitute anidados
+  V.varNoEncontro = false;
+  V.IdSeleccion = 1;
+  V.varBloquear = 'PENDIENTE';
+  // CORRECCIÓN vs. el .msapp: allí estas dos variables no se inicializan, así que las galerías
+  // arrancan invisibles y la tabla se ve vacía hasta hacer clic en una pestaña.
+  // Comportamiento correcto (confirmado con el cliente): mostrar los registros del usuario al abrir.
+  // Para aplicarlo en Power Apps Studio: agregar estas 2 líneas al App.OnStart.
+  V.varGaleriaDesbloqueadoVisible = true;
+  V.varGaleriaBloqueadoVisible    = false;
+  V.dropdownPersonaFirma = COL.colCuentas.length ? COL.colCuentas[0].PersonaFirma : '';  // DefaultSelectedItems
+}
+
+/* ---------------- OnSelect del icono/círculo "Reload" (Inicio) ---------------- */
+function inicioRefresh(){
+  V.varusuario = U.displayName;
+  COL.colGenerarValeEntrada = [];  COL.colHistorial = [];
+  COL.colGenerarValeEntrada = SP.pol.filter(r =>
+        (r.Estatus.Value==='SELLADO' || r.Estatus.Value===V.varBloquear) &&
+        r.Recibido===true && r['Generar Vale de Entrada']===false);
+  V.varusuario = FX.nbsp(FX.quitaAcentos(V.varusuario));
+  V.varResultado  = maxPorID(COL.colGenerarValeEntrada);
+  V.varResulAscen = minPorID(COL.colGenerarValeEntrada);
+  V.IniciarLop = false;                                        // typo del original (variable muerta)
+  if (filasDelUsuario(COL.colGenerarValeEntrada).length <= 0) V.IniciarLoop = true;
+  COL.colCuentas = SP.usu.filter(u=>u.Correo===U.Email);
+  V.varBloquear = 'PENDIENTE';                                 // sólo lo hace el icono Reload (Icon4_3)
+  if (V.dropdownPersonaFirma===undefined || V.dropdownPersonaFirma==='')
+      V.dropdownPersonaFirma = COL.colCuentas.length ? COL.colCuentas[0].PersonaFirma : '';
+  if (V.IniciarLoop) startTimer();                             // Timer.Start = IniciarLoop
+  toast('Refresh(\'Proceso Pólizas\') + Refresh(Usuarios) — colección recargada');
+}
+const maxPorID=(a)=>a.length? a.reduce((m,r)=>r.ID>m.ID?r:m):undefined;   // First(Sort(...,Descending))
+const minPorID=(a)=>a.length? a.reduce((m,r)=>r.ID<m.ID?r:m):undefined;   // First(Sort(...,Ascending))
+const filasDelUsuario=(arr)=>arr.filter(r=>FX.inText(V.varusuario, FX.nbsp(FX.quitaAcentos(r.Almacen))));
+
+/* ---------------- Timer (OnTimerStart / OnTimerEnd) ---------------- */
+function startTimer(){
+  stopTimer(); TICKS=0;
+  if (filasDelUsuario(COL.colGenerarValeEntrada).length > 0) return;   // OnTimerStart -> AutoPause
+  TIMER = setInterval(onTimerEnd, 1000);                               // Duration = 1000
+}
+function stopTimer(){ if(TIMER){clearInterval(TIMER); TIMER=null;} }
+function onTimerEnd(){
+  if(++TICKS>30){stopTimer();return;}
+  V.IniciarLoop = false;
+  V.varPuesto = (V.varPuesto||0)+1;
+  COL.colHistorial.push({IDSuperior:V.varResultado&&V.varResultado.ID, IDInferior:V.varResulAscen&&V.varResulAscen.ID, Puesto:V.varPuesto});
+  COL.colGenerarValeEntrada = SP.pol.filter(r =>
+        (V.varResultado? V.varResultado.ID : 0) <= r.DupID &&
+        r.Estatus.Value==='SELLADO' && r.Recibido===true && r['Generar Vale de Entrada']===false);
+  if (filasDelUsuario(COL.colGenerarValeEntrada).length <= 0) V.IniciarLoop = true;
+  const nuevoMax = maxPorID(COL.colGenerarValeEntrada);
+  if (V.varResultado && nuevoMax && V.varResultado.ID===nuevoMax.ID && V.IniciarLoop===true){
+      V.IniciarLoop = false;
+      V.varNoEncontro = true;                                   // -> ModalMensajeNoEncontrado
+  }
+  V.varResultado  = maxPorID(COL.colGenerarValeEntrada);
+  V.varResulAscen = minPorID(COL.colGenerarValeEntrada);
+  if(!V.IniciarLoop) stopTimer();
+  render();
+}
+
+/* ---------------- Items de las galerías ---------------- */
+// Gallery1_1 "Facturas Disponibles"
+function galeriaDisponibles(){
+  const q = INP.TextInputBuscar;
+  return COL.colGenerarValeEntrada.filter(r =>
+    ( FX.startsWith(r['No. Proveedor'],q) || FX.startsWith(r.Proveedor,q) || FX.startsWith(r.Sociedad,q) ||
+      FX.startsWith(r['No. Factura'],q)   || FX.startsWith(r['Orden Compra'],q) ) &&
+    r.Estatus.Value==='SELLADO' &&
+    FX.inText(V.varusuario, FX.nbsp(FX.quitaAcentos(r.Almacen)).toLowerCase())
+  );
+}
+// Gallery1_2 "Facturas Bloqueadas"  (lee 'Proceso Pólizas' directo, no la colección)
+function galeriaBloqueadas(){
+  const q = INP.TextInputBuscar;
+  return SP.pol.filter(r =>
+    ( FX.startsWith(r['No. Proveedor'],q) || FX.startsWith(r.Proveedor,q) || FX.startsWith(r.Sociedad,q) ||
+      FX.startsWith(r['No. Factura'],q)   || FX.startsWith(r['Orden Compra'],q) ) &&
+    r.EstatusBloqueo==='Solicita Bloqueo' &&
+    r.SolcitoBloqueo===U.FullName
+  );
+}
+
+/* ---------------- Acciones ---------------- */
+// Icon4_4 (ChevronRight) de la fila -> abre el detalle
+function abrirDetalle(row){
+  V.Item = row;
+  V.varPersonFirma = V.dropdownPersonaFirma;
+  V.varEstatus = row.Estatus.Value;
+  if (FX.isBlank(V.varPersonFirma)) V.varPersonFirma = U.FullName;
+  SCREEN='DetalleFactura';
+  // CORRECCIÓN vs. el .msapp: allí se evalúa SolcitoBloqueo contra el texto "Solicito Desbloqueo",
+  // pero los Patch escriben "Solicita Desbloqueo" en EstatusBloqueo y el NOMBRE del usuario en
+  // SolcitoBloqueo -> una factura ya reanudada seguía mostrando el botón "Reanudar Pago".
+  // Regla correcta: el pago está pausado sólo si EstatusBloqueo = "Solicita Bloqueo".
+  V.varFacturaBloqueada = (row.EstatusBloqueo==='Solicita Bloqueo');
+  render();
+}
+
+// Button2_1 / Button4 / Icon9 "Firmar" (DetalleFactura)
+function firmarVale(){
+  V.varFind   = U.Email.indexOf('@')+1;
+  V.varCorreo = U.Email.substring(0, V.varFind-1);
+  V.varNombre = U.FullName;
+  V.varCodigo = V.varCorreo+'|'+V.varNombre+'|'+FX.ahora()+'|'+V.Item['No. Factura']+'|'+V.Item['No. Proveedor'];
+  // Patch('Proceso Pólizas', Item, {...})
+  const row = SP.pol.find(r=>r.ID===V.Item.ID);
+  row['Persona Quien Genera Vale'] = V.varPersonFirma;      // = TextCanvasPersonaVale.Text
+  row['Observaciones Vale Entrada']= INP.TextInputObs;
+  row['Generar Vale de Entrada']   = true;
+  row.CodigoValeEntrada            = V.varCodigo;
+  // Refresh + Clear + Collect
+  COL.colGenerarValeEntrada = SP.pol.filter(r =>
+        (r.Estatus.Value==='SELLADO' || r.Estatus.Value===V.varBloquear) &&
+        r.Recibido===true && r['Generar Vale de Entrada']===false);
+  V.IniciarLop = false;
+  if (filasDelUsuario(COL.colGenerarValeEntrada).length <= 0) V.IniciarLoop = true;
+  INP.TextInputBuscar=''; INP.TextInputObs='';               // Reset(...)
+  SCREEN='Inicio';                                           // Navigate(Inicio)
+  if (V.IniciarLoop) startTimer();
+  toast('Vale firmado — CodigoValeEntrada = '+V.varCodigo);
+  render();
+}
+
+// Container8 (DetalleFactura): confirmar Pausar / Reanudar pago
+function confirmarBloqueo(){
+  V.varFind=U.Email.indexOf('@')+1; V.varCorreo=U.Email.substring(0,V.varFind-1); V.varNombre=U.FullName;
+  const row = SP.pol.find(r=>r.ID===V.Item.ID);
+  if (V.varFacturaBloqueada){
+    row.EstatusBloqueo='Solicita Desbloqueo';
+  } else {
+    row.EstatusBloqueo='Solicita Bloqueo';
+  }
+  row.FechaSolicitudBloqueo=FX.hoy();
+  row.SolcitoBloqueo=V.varNombre;
+  row.ComentarioBloqueo=INP.txtComentarioPausa;
+  V.varFacturaBloqueada = !V.varFacturaBloqueada;
+  COL.colGenerarValeEntrada = SP.pol.filter(r =>
+        (r.Estatus.Value==='SELLADO' || r.Estatus.Value===V.varBloquear) &&
+        r.Recibido===true && r['Generar Vale de Entrada']===false);
+  V.IniciarLop=false;
+  if (filasDelUsuario(COL.colGenerarValeEntrada).length<=0) V.IniciarLoop=true;
+  INP.TextInputBuscar='';
+  V.varNodalBloqueo=false;
+  INP.txtComentarioPausa='';
+  toast('Patch: EstatusBloqueo = "'+row.EstatusBloqueo+'"  ·  SolcitoBloqueo = "'+row.SolcitoBloqueo+'"');
+  render();
+}
+
+// Container8_1 (Inicio): confirmar Reanudar pago desde la galería de bloqueadas
+function confirmarDesbloqueoInicio(){
+  const row = SP.pol.find(r=>r.ID===V.varItem.ID);
+  row.EstatusBloqueo='Solicita Desbloqueo';
+  row.FechaSolicitudBloqueo=FX.hoy();
+  row.SolcitoBloqueo=V.varNombre;
+  // CORRECCIÓN vs. el .msapp: allí escribe txtComentarioPausa.Text (la caja de la OTRA pantalla),
+  // por lo que el comentario que escribe el usuario aquí se perdía.
+  row.ComentarioBloqueo=INP.txtComentarioPausa_1;
+  INP.TextInputBuscar='';
+  V.varNodalDesbloqueo=false;
+  INP.txtComentarioPausa_1='';
+  toast('Patch: EstatusBloqueo = "Solicita Desbloqueo" · ComentarioBloqueo = "'+row.ComentarioBloqueo+'"');
+  render();
+}
+
+/* =====================================================================================
+   3. HELPERS DE RENDER  (coordenadas absolutas del canvas 1366x768)
+   ===================================================================================== */
+const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const pt =(n)=>(n*4/3).toFixed(2)+'px';               // Size de Power Apps -> px
+const box=(o)=>`position:absolute;left:${o.x||0}px;top:${o.y||0}px;width:${o.w}px;height:${o.h}px;box-sizing:border-box;`;
+
+function lbl(o){
+  const st = box({x:o.x,y:o.y,w:o.w,h:o.h===undefined?40:o.h})
+    + `font-family:${o.font||SEGOE};font-size:${pt(o.size===undefined?13:o.size)};`
+    + `font-weight:${o.weight||400};color:${o.color||TX};`
+    + `display:flex;align-items:${o.valign||'center'};`
+    + `justify-content:${o.align==='center'?'center':o.align==='right'?'flex-end':'flex-start'};`
+    + `text-align:${o.align||'left'};padding:0 5px;overflow:hidden;white-space:pre-wrap;line-height:1.25;`
+    + (o.border?`border:${o.bw||1}px solid ${o.border};`:'')
+    + (o.fill?`background:${o.fill};`:'')+(o.extra||'');
+  return `<div style="${st}">${esc(o.text)}</div>`;
+}
+function ico(o){
+  const st = box({x:o.x,y:o.y,w:o.w===undefined?40:o.w,h:o.h===undefined?40:o.h})
+    + `color:${o.color};`+(o.act?'':'')+(o.extra||'')
+    + (o.act?`--hc:${o.hover||o.color};`:'');
+  return `<div class="ico${o.act?' clk':''}" ${o.act?`data-act="${o.act}"`:''} ${o.arg!==undefined?`data-arg="${o.arg}"`:''} style="${st}" title="${o.title||''}">${SVG[o.icon]}</div>`;
+}
+function btn(o){   // Classic/Button
+  const en = !o.disabled;
+  const st = box({x:o.x,y:o.y,w:o.w===undefined?160:o.w,h:o.h===undefined?40:o.h})
+    + `font-family:${o.font||SEGOE};font-size:${pt(o.size===undefined?15:o.size)};font-weight:${o.weight||400};`
+    + `background:${en?(o.fill||'rgb(56,96,178)'):(o.disFill||DIS)};`
+    + `color:${en?(o.color||'#fff'):(o.disColor||DIS)};`
+    + `border-width:${o.bw===undefined?1:o.bw}px;border-color:${en?(o.border||o.fill||'transparent'):(o.disBorder||DIS)};`
+    + `border-radius:${o.r===undefined?0:o.r}px;`
+    + `--hf:${o.hf||o.fill};--hc:${o.hc||o.color||'#fff'};--hb:${o.hb||o.border||o.fill};--pf:${o.pf||o.fill};--pc:${o.pc||'#fff'};`
+    + (o.extra||'');
+  return `<div class="pbtn${en&&o.act?' en':''}" ${en&&o.act?`data-act="${o.act}"`:''} ${o.arg!==undefined?`data-arg="${o.arg}"`:''} style="${st}">${esc(o.text||'')}</div>`;
+}
+function circle(o){
+  const st = box({x:o.x,y:o.y,w:o.w,h:o.h})+`border-radius:50%;background:${o.fill};`
+    + (o.border?`border:${o.bw||1}px solid ${o.border};`:'')+(o.act?'cursor:pointer;':'')+(o.extra||'');
+  return `<div ${o.act?`data-act="${o.act}"`:''} style="${st}"></div>`;
+}
+function cont(o,inner){
+  const st = box(o)+(o.fill?`background:${o.fill};`:'')
+    + (o.border?`border:${o.bw||1}px solid ${o.border};`:'')
+    + (o.r?`border-radius:${o.r}px;`:'')
+    + (o.shadow?`box-shadow:0 3.2px 7.2px rgba(0,0,0,.132),0 .6px 1.8px rgba(0,0,0,.108);`:'')
+    + (o.extra||'');
+  return `<div style="${st}">${inner}</div>`;
+}
+// TextCanvas (control Text moderno). OJO: los controles modernos (fluent) manejan el
+// tamaño en px, a diferencia de los clásicos (puntos -> px = pt*4/3).
+function txtc(o){
+  const st = box({x:o.x,y:o.y,w:o.w,h:o.h===undefined?32:o.h})
+    + `font-family:${SEGOE};font-size:${(o.size===undefined?14:o.size)}px;font-weight:${o.bold?600:400};`
+    + `color:${o.color||TX};display:flex;align-items:${o.valign||'center'};`
+    + `justify-content:${o.align==='center'?'center':'flex-start'};text-align:${o.align||'left'};`
+    + `padding:${o.pt===undefined?0:o.pt}px ${o.pr===undefined?0:o.pr}px ${o.pb===undefined?0:o.pb}px ${o.pl===undefined?0:o.pl}px;`
+    + (o.fill?`background:${o.fill};`:'')+(o.border?`border:${o.bw||1}px solid ${o.border};`:'')
+    + (o.r?`border-radius:${o.r}px;`:'')+`overflow:hidden;white-space:pre-wrap;line-height:1.3;`+(o.extra||'');
+  return `<div style="${st}">${esc(o.text)}</div>`;
+}
+
+/* =====================================================================================
+   4. PANTALLA "Inicio"
+   ===================================================================================== */
+function encabezado(titulo, opts){
+  // GroupContainer "Encabezado": 1366x120, padding 30
+  const homeOn = !!opts.homeAct, reloadOn = !!opts.reloadAct;
+  let h='';
+  // línea morada inferior
+  h += cont({x:opts.lineX,y:116,w:opts.lineW,h:4,fill:P},'');
+  // logo (sólo Inicio)
+  if(opts.logo) h += `<img src="img/logo-diltex.jpg" style="${box({x:204,y:0,w:126,h:117})}object-fit:contain">`;
+  // título
+  h += titulo;
+  // Grupo Reload (X=950)
+  h += circle({x:950,y:23,w:70,h:70,fill: reloadOn?P:P, border:reloadOn?P:DIS, bw:1, act:opts.reloadAct});
+  h += ico({icon:'Reload',x:965,y:38,w:40,h:40,color: reloadOn?'#fff':'rgb(64,64,64)', act:opts.reloadAct, hover:'#fff', title: reloadOn?'Reload':'(Icon6_8 deshabilitado)'});
+  // Grupo Home (X=1031). En Inicio está DisplayMode.Disabled
+  h += circle({x:1031,y:23,w:70,h:70,fill: homeOn?P:DIS, border: homeOn?P:DIS, bw:1, act:opts.homeAct});
+  h += ico({icon:'Home',x:1041,y:33,w:50,h:47,color: homeOn?'#fff':'rgb(64,64,64)', act:opts.homeAct, hover:'#fff', title: homeOn?'Inicio':'(deshabilitado)'});
+  // UserInfo pill
+  h += btn({x:1116,y:23,w:220,h:70,r:50,fill:'rgb(219,219,219)',border:'rgb(186,186,186)',text:''});
+  h += lbl({x:1137,y:23,w:131,h:70,text:U.FullName,align:'center',weight:700,color:'rgb(66,66,66)'});
+  h += circle({x:1268,y:27,w:63,h:61,fill:'rgb(211,249,251)',border:'rgb(0,18,107)',bw:1});
+  h += ico({icon:'Person',x:1277,y:33,w:45,h:48,color:'rgb(11,161,164)'});
+  return cont({x:0,y:0,w:1366,h:120,fill:'#fff'}, h);
+}
+
+function renderInicio(){
+  let H='';
+  // ---- InfoUsoFirma (pie) ----
+  let pie = ico({icon:'Information',x:30,y:7,w:30,h:30,color:GR,act:'infoOpen',hover:'rgb(109,49,162)',title:'Sobre el uso de la firma digital'})
+          + lbl({x:71,y:2,w:605,text:'Sobre el uso de la firma digital y descargo de responsabilidad.',size:11,weight:600,color:GR})
+          + lbl({x:1070,y:2,w:122,text:'2.0.0',size:11,weight:600,color:GR,align:'right',extra:'padding-right:30px;'});
+  H += cont({x:174,y:725,w:1192,h:43,fill:'rgb(241,245,249)'},pie);
+
+  // ---- Encabezado ----
+  H += encabezado(
+        lbl({x:336,y:38,w:179,text:'Paperless |',size:25,weight:700})+
+        lbl({x:515,y:38,w:271,text:'Vale de entrada',size:25}),
+        {logo:true, lineX:204, lineW:1132, reloadAct:'inicioRefresh', homeAct:null});
+
+  // ---- Textos y buscador ----
+  H += lbl({x:204,y:130,w:1129,text:'Las siguientes facturas ya fueron recepcionadas y se requiere generar la entrada en SAP.'});
+  H += lbl({x:204,y:170,w:107,text:'Buscar por',weight:700,color:P});
+  H += `<input id="TextInputBuscar" class="mi-box" value="${esc(INP.TextInputBuscar)}"
+         placeholder="Número proveedor, proveedor, sociedad, factura o pedido."
+         style="${box({x:311,y:174,w:390,h:32})}font-size:14px;color:${TX}">`;
+  H += ico({icon:'Erase',x:712,y:177,w:25,h:25,color:P,act:'resetBuscar',hover:'rgba(109,49,162,.45)',title:'Reset(TextInputBuscar)'});
+  H += ico({icon:'Reload',x:749,y:177,w:25,h:25,color:P,act:'inicioRefresh',hover:'rgba(109,49,162,.45)',title:'Refrescar todo'});
+  // Icon4_1 (Search) tiene Visible=false en el original -> no se dibuja
+
+  // ---- Gallery1: pestañas ----
+  const tabs=[{Id:1,Seccion:'Facturas Disponibles'},{Id:2,Seccion:'Facturas Bloqueadas'}];
+  tabs.forEach((t,i)=>{
+    const sel = t.Id===V.IdSeleccion;
+    // RadiusBottomLeft/Right = 0 -> sólo las esquinas de arriba van redondeadas (aspecto de pestaña)
+    H += btn({x:204+i*166+8, y:196+20, w:160, h:36, size:11, font:OPENS,
+              fill: sel?P:WS, color: sel?WS:TX,
+              border: sel?'rgba(109,49,162,.85)':'rgb(208,208,208)',
+              hf:P, hc:'#fff', hb:P, pf:P, pc:WS,
+              act:'tab', arg:t.Id, text:t.Seccion,
+              extra:'border-radius:8px 8px 0 0;'});
+  });
+
+  // ---- DropdownPersonaFirma ----
+  const items=[...new Set(COL.colCuentas.map(c=>c.PersonaFirma))];   // Distinct(colCuentas, PersonaFirma)
+  H += `<select id="ddPersonaFirma" class="dd" style="${box({x:1065,y:193,w:268,h:32})}">`+
+       items.map(v=>`<option ${v===V.dropdownPersonaFirma?'selected':''}>${esc(v)}</option>`).join('')+
+       `</select>`;
+
+  // ---- ListaFacturas ----
+  let lista='';
+  // Container4: encabezado de columnas
+  const hdr=(x,w,t)=>lbl({x:x,y:0,w:w,h:39,text:t,size:11,weight:600,align:'center',color:'#fff',border:'#fff',bw:1});
+  let head = hdr(0,100,'Núm. Proveedor')+hdr(100,300,'Proveedor')+hdr(400,80,'Sociedad')+hdr(480,100,'Factura')
+           + hdr(580,160,'Importe')+hdr(740,124,'Pedido')+hdr(864,124,'Núm. Vale')+hdr(988,120,'')
+           + ico({icon:'Link',x:1038,y:9,w:20,h:20,color:'#fff'});
+  lista += cont({x:10,y:10,w:1109,h:40,fill:P},head);
+
+  // Gallery1_1 (Disponibles)
+  const cell=(x,w,t)=>lbl({x:x,y:0,w:w,h:48,text:t,size:11,align:'center',border:P,bw:2,color:TX});
+  if (V.varGaleriaDesbloqueadoVisible){
+    const rows=galeriaDisponibles();
+    let g='';
+    rows.forEach((r,i)=>{
+      let inner = cell(0,100,r['No. Proveedor'])+cell(100,300,r.Proveedor)+cell(400,80,r.Sociedad)
+        + cell(480,100,r['No. Factura'])+cell(580,160,FX.importe(r.Importe))+cell(740,124,r['Orden Compra'])
+        + cell(864,124,r['No. Vale'])
+        + cont({x:988,y:0,w:115,h:48,border:P,bw:2},
+            ico({icon:'Folder',x:38,y:16,w:20,h:20,color:TX,act:'launchCarpeta',arg:r.ID,hover:'rgba(109,49,162,.6)',title:'Launch(ThisItem.Carpeta)'})
+          + ico({icon:'ChevronRight',x:70,y:16,w:20,h:20,color:TX,act:'abrirDetalle',arg:r.ID,hover:'rgba(109,49,162,.6)',title:'Ir al detalle'}));
+      g += `<div class="row" style="${box({x:0,y:i*59,w:1129,h:59})}">`
+         + `<div class="rowbg" style="${box({x:5,y:0,w:1109,h:48})}background:#fff"></div>`
+         + `<div style="${box({x:5,y:0,w:1109,h:48})}">${inner}</div></div>`;
+    });
+    lista += `<div class="gal" style="${box({x:0,y:50,w:1129,h:375})}"><div style="position:relative;height:${Math.max(375,rows.length*59)}px">${g}</div></div>`;
+  }
+  // Gallery1_2 (Bloqueadas)
+  if (V.varGaleriaBloqueadoVisible){
+    const rows=galeriaBloqueadas();
+    let g='';
+    rows.forEach((r,i)=>{
+      let inner = cell(0,100,r['No. Proveedor'])+cell(100,300,r.Proveedor)+cell(400,80,r.Sociedad)
+        + cell(480,100,r['No. Factura'])+cell(580,160,FX.importe(r.Importe))+cell(740,124,r.Estatus.Value)
+        + cell(864,124,r['No. Vale'])
+        // AGREGADO (ago-2026): icono Folder también en la galería de bloqueadas, para poder abrir la
+        // carpeta de documentos mientras la factura está bloqueada. Va en las mismas coordenadas que su
+        // gemelo de la galería de disponibles, para que no se muevan al cambiar de pestaña; el candado
+        // se corrió de X=36 a X=61 (y se ajustó a 47x39) para dejarle lugar, igual que en Sello de Recibido.
+        + cont({x:988,y:0,w:115,h:48,border:P,bw:2},
+            ico({icon:'Folder',x:38,y:16,w:20,h:20,color:TX,act:'launchCarpeta',arg:r.ID,hover:'rgba(109,49,162,.6)',title:'Launch(ThisItem.Carpeta)'})
+          + ico({icon:'Unlock',x:61,y:4,w:47,h:39,color: V.varNodalDesbloqueo?'rgb(225,223,221)':'rgb(0,18,107)',
+                 act: V.varNodalDesbloqueo?null:'abrirDesbloqueo', arg:r.ID, hover:'rgb(109,49,162)', title:'Solicitar reanudar pago'}));
+      g += `<div class="row" style="${box({x:0,y:i*59,w:1129,h:59})}">`
+         + `<div class="rowbg" style="${box({x:5,y:0,w:1109,h:48})}background:#fff"></div>`
+         + `<div style="${box({x:5,y:0,w:1109,h:48})}">${inner}</div></div>`;
+    });
+    lista += `<div class="gal" style="${box({x:0,y:54,w:1129,h:375})}"><div style="position:relative;height:${Math.max(375,rows.length*59)}px">${g}</div></div>`;
+  }
+  H += cont({x:204,y:259,w:1129,h:429,fill:WS},lista);
+
+  // ---- Image6 (foto lateral 174x768). En el YAML va declarada DESPUÉS del encabezado,
+  //      así que en la app real queda por ENCIMA de él (ocupa todo el alto de la pantalla).
+  H += `<img src="img/lateral.jpg" style="${box({x:0,y:0,w:174,h:768})}object-fit:cover">`;
+
+  // ---- ModalMensajeNoEncontrado (varNoEncontro) ----
+  if (V.varNoEncontro){
+    let card = lbl({x:0,y:16,w:546,h:79,text:'No tienes facturas pendientes de generar entrada.',align:'center'})
+             + btn({x:224,y:95,w:96,h:32,r:4,fill:P,border:P,size:11,text:'Aceptar',act:'cerrarNoEncontro',hf:'rgb(93,42,138)',hc:'#fff'});
+    H += `<div style="${box({x:0,y:0,w:1366,h:768})}background:rgba(255,255,255,.25)">`
+       + cont({x:409.8,y:307.2,w:546.4,h:153.6,fill:'#fff',shadow:true},card)+`</div>`;
+  }
+
+  // ---- Container8_1: modal "Reanudar pago" desde galería de bloqueadas ----
+  if (V.varNodalDesbloqueo){
+    let m = lbl({x:4,y:60,w:586,h:53,font:OPENS,weight:600,align:'center',
+                 text:'Esta solicitando que se REANUDE el pago de esta FACTURA \n¿Desea continuar?'})
+      + `<div style="${box({x:9,y:128,w:575,h:1})}background:rgb(0,18,107)"></div>`
+      + ico({icon:'Dismiss',x:558,y:2,w:32,h:32,color:P,act:'cerrarDesbloqueo',hover:'rgb(80,30,120)',title:'Cerrar'})
+      + `<textarea id="txtComentarioPausa_1" class="mi-mod" placeholder="Comentario o razón"
+           style="${box({x:23,y:180,w:547,h:110})}font-size:14px;color:${TX}">${esc(INP.txtComentarioPausa_1)}</textarea>`
+      + btn({x:210,y:344,w:173,h:30,r:35,disabled:true})
+      + btn({x:210,y:344,w:172,h:30,r:35,size:11,fill:P,border:P,text:'Reanudar Pago',act:'confirmarDesbloqueoInicio',
+             hf:DIS,hc:P,hb:P,pf:'rgb(76,34,113)',pc:'#fff'})
+      + ico({icon:'Cancel',x:229,y:344,w:24,h:30,color:'#fff',act:'confirmarDesbloqueoInicio',hover:'#fff'});
+    H += cont({x:449,y:179,w:595,h:415,fill:'#fff',border:P,bw:2,r:5,shadow:true},m);
+  }
+
+  // ---- ModalInfoUsoFirma ----
+  if (CTX.Inicio._mostrarInfoUsoForma) H += modalInfoFirma(V.dropdownPersonaFirma);
+  return H;
+}
+
+/* =====================================================================================
+   5. PANTALLA "DetalleFactura"
+   ===================================================================================== */
+function renderDetalle(){
+  const It = V.Item || {};
+  let H='';
+
+  // ---- Container6 / Container9 ----
+  let c9='';
+  c9 += lbl({x:25,y:22,w:280,text:'Detalle de vale de entrada',size:15,weight:700,color:P});
+  c9 += `<div style="${box({x:25,y:68,w:1195,h:1})}background:${P}"></div>`;
+  const cap=(x,y,w,t)=>lbl({x:x,y:y,w:w,text:t,size:11,weight:600});
+  const val=(x,y,t)=>txtc({x:x,y:y,w:397,h:32,text:t,fill:FAV,border:P,bw:1,r:5,color:P,pl:10,pr:10,pt:5,pb:5});
+  // columna izquierda
+  c9 += cap(25,82,186,'Emisor de vale de entrada:') + val(221,86, It['Emisor Vale de Entrada']);
+  c9 += cap(25,122,196,'Persona que genera el vale:')+ val(221,126, V.varPersonFirma);
+  c9 += cap(25,162,83,'Núm. Vale:')                  + val(221,166, It['No. Vale']);
+  c9 += cap(25,202,186,'Folio Factura')              + val(221,206, It['No. Factura']);
+  c9 += cap(25,242,123,'Núm. Proveedor:')            + val(221,246, It['No. Proveedor']);
+  c9 += cap(25,282,83,'Proveedor:')                  + val(221,286, It.Proveedor);
+  // columna derecha
+  c9 += cap(627,82,196,'Fecha Emisión:') + val(823,86, It['Fecha Entrada de Mercancía']);
+  c9 += cap(627,122,196,'Fecha Actual:') + val(823,126, FX.hoy());
+  c9 += cap(627,162,196,'Centro:')       + val(823,166, It.Centro);
+  c9 += cap(627,202,196,'Pedido:')       + val(823,206, It['Orden Compra']);
+  c9 += cap(627,242,196,'Importe:')      + val(823,246, FX.importe(It.Importe));
+  // CORRECCIÓN vs. el .msapp: allí TextCanvas5_11 muestra Item.Importe bajo la etiqueta "Sociedad:".
+  // En Power Apps Studio hay que cambiar su propiedad Text a  =Item.Sociedad
+  c9 += cap(627,282,196,'Sociedad:')     + val(823,286, It.Sociedad);
+
+  // Observaciones
+  c9 += `<textarea id="TextInputObs" class="mi-out" placeholder="Observaciones"
+          style="${box({x:25,y:357,w:1195,h:87})}font-size:14px;color:${TX}">${esc(INP.TextInputObs)}</textarea>`;
+
+  // Group1_1: Pausar / Reanudar pago
+  c9 += btn({x:61,y:469,w:173,h:30,r:35,disabled:true});
+  c9 += ico({icon:'Cancel',x:80,y:469,w:24,h:30,color:P,act:'abrirModalBloqueo',hover:'rgb(80,30,120)'});
+  c9 += btn({x:109,y:469,w:124,h:30,r:35,size:11,fill:P,border:P,
+             text: V.varFacturaBloqueada?'Reanudar Pago':'Pausar Pago',
+             act:'abrirModalBloqueo',hf:DIS,hc:P,hb:P,pf:'rgb(76,34,113)',pc:'#fff'});
+  // Icon7: info
+  c9 += ico({icon:'Information',x:1007,y:469,w:29,h:28,color:P,act:'infoOpen',hover:'rgba(109,49,162,.6)'});
+  // Group1: Firmar
+  c9 += btn({x:1044,y:468,w:173,h:30,r:35,disabled:true});
+  c9 += ico({icon:'Draw',x:1063,y:468,w:24,h:30,color:P,act:'firmarVale',hover:'rgb(80,30,120)'});
+  c9 += btn({x:1092,y:468,w:124,h:30,r:35,size:11,fill:P,border:P,text:'Firmar',act:'firmarVale',
+             hf:DIS,hc:P,hb:P,pf:'rgb(76,34,113)',pc:'#fff'});
+
+  // Container8: modal Pausar/Reanudar (hijo de Container9)
+  if (V.varNodalBloqueo){
+    let m = lbl({x:4,y:60,w:586,h:53,font:OPENS,weight:600,align:'center',
+                text: V.varFacturaBloqueada
+                  ? 'Esta solicitando que se REANUDE el pago de esta FACTURA\n¿Desea continuar?'
+                  : 'Esta solicitando que se DETENGA el pago de esta FACTURA\n¿Desea continuar?'})
+      + `<div style="${box({x:9,y:128,w:575,h:1})}background:rgb(0,18,107)"></div>`
+      + ico({icon:'Dismiss',x:558,y:2,w:32,h:32,color:P,act:'cerrarModalBloqueo',hover:'rgb(80,30,120)'})
+      + `<textarea id="txtComentarioPausa" class="mi-mod" placeholder="Comentario o razón"
+           style="${box({x:23,y:180,w:547,h:110})}font-size:14px;color:${TX}">${esc(INP.txtComentarioPausa)}</textarea>`
+      + btn({x:210,y:344,w:173,h:30,r:35,disabled:true})
+      + btn({x:210,y:344,w:172,h:30,r:35,size:11,fill:P,border:P,
+             text: V.varFacturaBloqueada?'Reanudar Pago':'Pausar pago', act:'confirmarBloqueo',
+             hf:DIS,hc:P,hb:P,pf:'rgb(76,34,113)',pc:'#fff'})
+      + ico({icon:'Cancel',x:229,y:344,w:24,h:30,color:'#fff',act:'confirmarBloqueo',hover:'#fff'});
+    c9 += cont({x:339,y:29,w:595,h:415,fill:'#fff',border:P,bw:2,r:5,shadow:true},m);
+  }
+
+  H += cont({x:30,y:150,w:1306,h:588,fill:WS}, cont({x:30,y:30,w:1246,h:528,fill:'#fff'}, c9));
+
+  // ---- Encabezado_1 ----
+  H += encabezado(
+        lbl({x:113,y:36,w:558,text:'Detalle | Firma de vale de entrada',size:25,weight:700})+
+        ico({icon:'BackArrow',x:30,y:26,w:40,h:40,color:TX,act:'volverInicio',hover:'rgba(109,49,162,.6)',title:'Regresar'}),
+        {logo:false, lineX:30, lineW:1306, reloadAct:'detalleReload', homeAct:'volverInicio'});
+
+  // ---- ModalInfoUsoFirma_1 ----
+  if (CTX.DetalleFactura._mostrarInfoUsoForma) H += modalInfoFirma(V.varPersonFirma);
+  return H;
+}
+
+/* ---------------- Modal "Sobre el uso de la firma digital" (idéntico en ambas pantallas) ---------------- */
+const TEXTO_DECLARACION =
+'DECLARACIÓN por parte de “EL USUARIO” mismo que se identifica a continuación.\n'+
+'El motivo determinante del presente, es establecer que “EL USUARIO” confirmará la expresión de su voluntad y da su pleno consentimiento para participar en el  “PROCESO DE CUENTAS POR PAGAR” de “LA EMPRESA” el cual incluye las secciones: SELLO DE RECIBIDO Y VALE DE ENTRADA, dentro de dicho “PROCESO” se prevé la “Autorización o Confirmación de Recibido” mediante la emisión del “Sello de Recibido” y “Autorización o Confirmación de Vale de Entrada” mediante la emisión del “Vale de Entrada” y demás pasos de “EL PROCESO”, todos los cuáles se aceptarán electrónicamente y en consecuencia se firmarán por medios digitales a través de la Plataforma de POWERAPP. Por lo que en este acto, “EL USUARIO” reconoce expresamente que quedará plenamente obligado por dicha aceptación y confirmación vía la Plataforma POWERAPP, en las diferentes etapas y actividades de “EL PROCESO” que se requiera “Autorización o Confirmación” por lo que no podrá desconocer haber manifestado su voluntad y consentimiento a este respecto.\n\n'+
+'“EL USUARIO” se identificará y confirmará la expresión de su voluntad y da su pleno consentimiento electrónicamente para participar en el  “EL PROCESO DE CUENTAS POR PAGAR “ en el cual emitirá su “Autorización o Confirmación de Recibido y Entrada de Mercancía” mediante la emisión del “Sello de Recibido y Vale de Entrada” en la PLATAFORMA de POWERAPP, mediante la siguiente información de identificación individual en dicha plataforma:';
+
+function modalInfoFirma(nombreFirma){
+  let c5 = txtc({x:0,y:40,w:640,h:32,text:'Sobre el uso de la firma digital y descargo de responsabilidad',size:20,bold:true,color:'#fff',pl:50})
+    + txtc({x:0,y:72,w:912,h:353,text:TEXTO_DECLARACION,size:15,color:'#fff',pl:50,pr:50,extra:'text-align:justify;display:block;overflow:auto;'})
+    + txtc({x:0,y:439,w:199,text:'Usuario de PowerApps: ',color:'#fff',pl:50})
+    + txtc({x:199,y:439,w:337,text:U.FullName,color:'#fff',bold:true})
+    + txtc({x:0,y:471,w:116,text:'Nombre : ',color:'#fff',pl:50})
+    + txtc({x:116,y:471,w:626,text:nombreFirma,color:'#fff',bold:true})
+    + txtc({x:0,y:503,w:178,text:'Correo electrónico : ',color:'#fff',pl:50})
+    + txtc({x:178,y:503,w:390,text:U.Email,color:'#fff',bold:true})
+    + btn({x:376,y:561,w:160,h:40,size:11,fill:P,border:'#fff',color:'#fff',text:'Aceptar',act:'infoClose',
+           hf:'rgba(109,49,162,.7)',hc:'#fff',hb:'#fff',pf:'rgb(76,34,113)',pc:'#fff'});
+  let card = ico({icon:'Information',x:52,y:243,w:197,h:167,color:'#fff'})
+           + cont({x:249,y:0,w:912,h:653}, c5);
+  return `<div style="${box({x:0,y:0,w:1366,h:768})}background:rgba(0,0,0,.15)">`
+       + cont({x:102.5,y:57.5,w:1161,h:653,fill:P,shadow:true},card)+`</div>`;
+}
+
+/* =====================================================================================
+   6. RENDER + EVENTOS
+   ===================================================================================== */
+/* Marcadores numerados para los "mapas de pantalla" del manual (?guias=inicio|detalle) */
+const GUIAS = {
+  inicio:  [[924,6,1],[1092,4,2],[283,166,3],[782,166,4],[186,203,5],[1036,182,6],[186,258,7],[1334,325,8],[178,728,9]],
+  detalle: [[10,58,1],[86,248,2],[56,528,3],[88,650,4],[1033,650,5],[1288,650,6]]
+};
+let GUIA_ACTIVA=null;
+function pintaGuias(){
+  if(!GUIA_ACTIVA || !GUIAS[GUIA_ACTIVA]) return;
+  const c=document.getElementById('canvas');
+  GUIAS[GUIA_ACTIVA].forEach(([x,y,n])=>{
+    const d=document.createElement('div');
+    d.style.cssText=`position:absolute;left:${x}px;top:${y}px;width:26px;height:26px;border-radius:50%;`+
+      `background:rgb(109,49,162);color:#fff;font:700 15px ${SEGOE};display:flex;align-items:center;`+
+      `justify-content:center;box-shadow:0 0 0 2.5px #fff,0 1px 4px rgba(0,0,0,.45);z-index:50`;
+    d.textContent=n; c.appendChild(d);
+  });
+}
+
+let FOCUS={id:null,s:0,e:0};
+function render(){
+  document.getElementById('canvas').innerHTML = SCREEN==='Inicio'? renderInicio(): renderDetalle();
+  pintaGuias();
+  wire();
+  if(FOCUS.id){ const el=document.getElementById(FOCUS.id);
+    if(el){ el.focus(); try{el.setSelectionRange(FOCUS.s,FOCUS.e);}catch(e){} } }
+  document.getElementById('tagScreen').textContent='Pantalla: '+SCREEN;
+  const disp = galeriaDisponibles().length, blo = galeriaBloqueadas().length;
+  document.getElementById('tagInfo').textContent =
+    `colGenerarValeEntrada: ${COL.colGenerarValeEntrada.length} · disponibles(filtradas): ${disp} · bloqueadas: ${blo}`
+    + (TIMER? ' · Timer CORRIENDO (IniciarLoop=true)':'');
+  if(document.getElementById('vars').style.display==='block') dumpVars();
+}
+
+const ACTS = {
+  infoOpen:()=>{ CTX[SCREEN]._mostrarInfoUsoForma=true; },
+  infoClose:()=>{ CTX[SCREEN]._mostrarInfoUsoForma=false; },
+  inicioRefresh:()=>{ inicioRefresh(); },
+  resetBuscar:()=>{ INP.TextInputBuscar=''; },
+  tab:(id)=>{  // Gallery1 > Button1.OnSelect
+    id=Number(id);
+    V.varGaleriaBloqueadoVisible   = (id!==1);
+    V.varGaleriaDesbloqueadoVisible= (id===1);
+    V.IdSeleccion = id;
+    V.varNodalDesbloqueo = false;
+  },
+  abrirDetalle:(id)=>{ abrirDetalle(SP.pol.find(r=>r.ID===Number(id))); },
+  launchCarpeta:(id)=>{ const r=SP.pol.find(x=>x.ID===Number(id)); toast('Launch("'+r.Carpeta+'")'); },
+  abrirDesbloqueo:(id)=>{ V.varNombre=U.FullName; V.varItem=SP.pol.find(r=>r.ID===Number(id)); V.varNodalDesbloqueo=true; },
+  cerrarDesbloqueo:()=>{ V.varNodalDesbloqueo=false; INP.txtComentarioPausa_1=''; },
+  confirmarDesbloqueoInicio:()=>{ confirmarDesbloqueoInicio(); },
+  cerrarNoEncontro:()=>{ V.varNoEncontro=false; },
+  volverInicio:()=>{ SCREEN='Inicio'; INP.TextInputObs=''; V.varNodalBloqueo=false; INP.txtComentarioPausa=''; },
+  detalleReload:()=>{ CTX.DetalleFactura._mostrarNoEncontro=true;
+        toast('Circle4_3.OnSelect: sólo hace UpdateContext(_mostrarNoEncontro) + ClearCollect(MiTabla) — variables que ningún control usa. No pasa nada visible.'); },
+  abrirModalBloqueo:()=>{ V.varNodalBloqueo=true; },
+  cerrarModalBloqueo:()=>{ V.varNodalBloqueo=false; },
+  confirmarBloqueo:()=>{ confirmarBloqueo(); },
+  firmarVale:()=>{ firmarVale(); }
+};
+
+function wire(){
+  document.querySelectorAll('[data-act]').forEach(el=>{
+    el.onclick=(ev)=>{ ev.stopPropagation();
+      const f=ACTS[el.dataset.act]; if(!f) return;
+      f(el.dataset.arg);
+      if(!['abrirDetalle','firmarVale','confirmarBloqueo','confirmarDesbloqueoInicio','inicioRefresh'].includes(el.dataset.act)) render();
+    };
+  });
+  const bind=(id,key)=>{ const el=document.getElementById(id); if(!el) return;
+    el.oninput=()=>{ INP[key]=el.value; FOCUS={id:id,s:el.selectionStart,e:el.selectionEnd};
+                     if(id==='TextInputBuscar') render(); };   // TriggerOutput="KeyPress"
+    el.onfocus=()=>{FOCUS={id:id,s:el.selectionStart,e:el.selectionEnd};};
+    el.onblur=()=>{ if(FOCUS.id===id) FOCUS={id:null,s:0,e:0}; };
+  };
+  bind('TextInputBuscar','TextInputBuscar');
+  bind('TextInputObs','TextInputObs');
+  bind('txtComentarioPausa','txtComentarioPausa');
+  bind('txtComentarioPausa_1','txtComentarioPausa_1');
+  const dd=document.getElementById('ddPersonaFirma');
+  if(dd) dd.onchange=()=>{ V.dropdownPersonaFirma=dd.value; render(); };
+}
+
+/* ---------- toast / variables ---------- */
+let T=null;
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block';
+  clearTimeout(T); T=setTimeout(()=>t.style.display='none',5000); }
+function dumpVars(){
+  const v={}; Object.keys(V).sort().forEach(k=>{ v[k]= (V[k]&&V[k].ID)? '{Record ID:'+V[k].ID+' · '+V[k]['No. Factura']+'}' : V[k]; });
+  document.getElementById('vars').textContent =
+   'User().FullName = '+U.FullName+'\nUser().Email    = '+U.Email+
+   '\n\n/* Variables globales (Set) */\n'+JSON.stringify(v,null,1)+
+   '\n\n/* Contexto */\n'+JSON.stringify(CTX,null,1)+
+   '\n\n/* Inputs */\n'+JSON.stringify(INP,null,1)+
+   '\n\n/* colCuentas */\n'+JSON.stringify(COL.colCuentas,null,1)+
+   '\n\n/* colHistorial */\n'+JSON.stringify(COL.colHistorial,null,1)+
+   '\n\n/* colGenerarValeEntrada (IDs) */\n'+JSON.stringify(COL.colGenerarValeEntrada.map(r=>r.ID))+
+   '\n\n/* Proceso Pólizas (estado actual) */\n'+
+   SP.pol.map(r=>` ID ${r.ID} | ${r['No. Factura']} | ${r.Estatus.Value} | Recibido=${r.Recibido} | Vale=${r['Generar Vale de Entrada']} | Bloqueo="${r.EstatusBloqueo}" Solicito="${r.SolcitoBloqueo}" | Codigo="${r.CodigoValeEntrada}" | Obs="${r['Observaciones Vale Entrada']}"`).join('\n');
+}
+
+/* ---------- escala (DocumentLayoutScaleToFit) ---------- */
+function fit(){
+  const oculto = document.getElementById('panel').style.display==='none';
+  const h=window.innerHeight-(oculto?0:38);             // - alto del panel de pruebas
+  const s=Math.min(window.innerWidth/1366, h/768);
+  const st=document.getElementById('stage');
+  st.style.transform=`scale(${s})`;
+  st.style.left=Math.max(0,(window.innerWidth-1366*s)/2)+'px';
+  st.style.top =Math.max(0,(h-768*s)/2)+'px';
+}
+window.addEventListener('resize',fit);
+
+/* ---------- arranque ---------- */
+const sel=document.getElementById('selUser');
+USUARIOS_DEMO.forEach(u=>{ const o=document.createElement('option'); o.value=u.Email;
+  o.textContent=u.FullName+' ('+u.Email+')'; sel.appendChild(o); });
+sel.onchange=()=>{ bootData(sel.value); render(); toast('App reiniciada con el usuario '+U.FullName+' (se ejecutó App.OnStart)'); };
+document.getElementById('btnReset').onclick=()=>{ bootData(sel.value); render(); toast('Datos y variables reiniciados (App.OnStart)'); };
+document.getElementById('btnVars').onclick=()=>{ const v=document.getElementById('vars');
+  v.style.display = v.style.display==='block'?'none':'block'; if(v.style.display==='block') dumpVars(); };
+
+bootData(USUARIOS_DEMO[0].Email);
+
+/* ---------- presets por URL: ?vista=<nombre>&panel=0  (para capturar las imágenes del manual) ---------- */
+(function presets(){
+  const q = new URLSearchParams(location.search);
+  if (q.get('panel')==='0'){ document.getElementById('panel').style.display='none'; }
+  const v = q.get('vista');
+  const VISTAS = {
+    'inicio'          : ()=>{},
+    'buscador'        : ()=>{ INP.TextInputBuscar='100'; },
+    'bloqueadas'      : ()=>{ ACTS.tab('2'); },
+    'reanudar'        : ()=>{ ACTS.tab('2'); ACTS.abrirDesbloqueo('1404'); },
+    'detalle'         : ()=>{ ACTS.abrirDetalle('1401'); },
+    'detalle-lleno'   : ()=>{ ACTS.abrirDetalle('1401'); INP.TextInputObs='Se recibió completo, sin observaciones.'; },
+    'pausar'          : ()=>{ ACTS.abrirDetalle('1401'); ACTS.abrirModalBloqueo(); },
+    'firma-legal'     : ()=>{ ACTS.infoOpen(); },
+    'firma-legal-det' : ()=>{ ACTS.abrirDetalle('1401'); ACTS.infoOpen(); },
+    'sin-facturas'    : ()=>{ bootData('sin.facturas@diltex.com.mx'); V.varNoEncontro=true; }
+  };
+  if (v && VISTAS[v]) VISTAS[v]();
+  GUIA_ACTIVA = q.get('guias');
+})();
+
+fit(); render();
+</script>
+</body>
+</html>
